@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-04",
+  "agent_version": "REPLACE_WITH_REVIEWED_RELEASE",
+  "slots": [
+    {
+      "at": "2027-01-04T19:00:00+05:30",
+      "lead_id": "sample-0",
+      "business": "Example Business 0",
+      "phone": "+911000000000",
+      "context_file": "draft-context/sample-0.json"
+    }
+  ]
+}

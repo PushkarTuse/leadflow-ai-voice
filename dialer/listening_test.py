@@ -1,8 +1,8 @@
 """One owner-confirmed listening test. Does nothing without explicit CLI confirmation."""
 import argparse
 import asyncio
-import os
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from dotenv import load_dotenv
@@ -16,9 +16,10 @@ def main():
     parser.add_argument("--confirm-number", required=True)
     parser.add_argument("--confirmation", required=True)
     args = parser.parse_args()
-    if not os.getenv("LEADFLOW_AUTHORIZED_TEST_PHONE") or args.confirm_number != os.environ["LEADFLOW_AUTHORIZED_TEST_PHONE"] or args.confirmation != "CALL ONCE NOW":
-        parser.error("Fresh explicit authorization for the specified owner number is required")
     load_dotenv(ROOT / ".env.local")
+    authorized_number = os.getenv("LEADFLOW_AUTHORIZED_TEST_PHONE")
+    if not authorized_number or args.confirm_number != authorized_number or args.confirmation != "CALL ONCE NOW":
+        parser.error("Fresh explicit authorization for the specified owner number is required")
     record = {"started_at": datetime.now(timezone.utc).isoformat(), "number": args.confirm_number, "status": "attempt_started"}
     with ATTEMPT.open("x", encoding="utf-8") as stream:
         json.dump(record, stream)

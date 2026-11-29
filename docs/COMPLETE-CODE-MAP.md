@@ -1,0 +1,52 @@
+# Complete code map
+
+**VERIFIED** from the local Python source unless stated otherwise. The table identifies callers, inputs/outputs, side effects, failure paths and configuration. A session, room or SIP call can create separately metered usage. Exact charges belong to the billing portals.
+
+## Agent
+
+| File and symbol | Caller, inputs and outputs | Services, failure and configuration |
+|---|---|---|
+| `agent/src/agent.py:server`, `entrypoint` | LiveKit dispatches the named agent. It parses `ctx.job.metadata`, constructs a session and starts audio and observation | LiveKit Cloud, Gemini realtime, Cartesia, QUAIL. Exceptions can fail dispatch before greeting. Model and voice overrides in `voice_settings`; SDK/crypto/transport settings in the locked environment |
+| `LeadFlowAgent.__init__`, `audit` | Entrypoint supplies mutable state, speaker and job; audit emits structured outcome snapshots | Logs contain sensitive conversation-derived data. Collect and store with restricted retention |
+| `wait_for_phone_answer`, `on_enter` | Agent startup checks SIP participant and answered state for outbound calls, then says the English opening | Room participant events and SIP attributes. Cached WAV avoids initial TTS when available. Missing or unanswered participant delays or aborts greeting |
+| `tts_node`, `speech_language` | Session streams model-text chunks; buffered text drives language inference; streaming voice frames go to room | Same Cartesia voice. Speech may use the current language on ambiguity. Model/TTS failure is separate from SIP failure |
+| `set_language`, `set_speech_pace` | Function tools mutate language/speed, returning structured settings | Voice ID stays fixed; instructions can be refreshed. Tool processing pauses idle detection in SDK |
+| `request_founder_callback` | Model supplies interest/reason, context and time preference; tool requests missing preference and commits confirmed consent and slot once | Structured state and log. Repeated identical request does not create a new callback |
+| `record_do_not_call`, `mark_opt_out` | Tool and transcript fit explicit refusals; mark state, cancel pending callback | Final outcome in logs; local DNC requires reconciliation. No callback request can stand after opt-out |
+| `finish_call`, `close` | Explicit end, refusal or completed handoff invokes close. Guard makes close idempotent | Stops speech on explicit opt-out, skips farewell on stop request, deletes LiveKit room or shuts down session. Skepticism alone is not grounds to close |
+| `can_check_silence`, nested `check_silence` | SDK away event after about 20s schedules final check. User speaking or transcript cancels it. Checks listening state and finished speech | Plays an interruptible localized check-in, waits 5s, then says goodbye if still away and closes. Speech and SDK tools/model processing are excluded from the evidence of silence |
+| Nested `monitor_pilot_session` | Timed room starts 10s heartbeat and publishes job ID. Tracks sustained thinking without user speech | Stops stalled thinking after about 120s. This branch does not time-limit an engaged conversation. Caller has separate stale-heartbeat watchdog |
+| `cleanup`, `on_session_end`, `log_session_report` | Job shutdown and session end write outcome/log reports, cancel idle/heartbeat tasks | Structured JSON split for line length. No persistent CRM write from agent; observability retention is external |
+| `agent/src/conversation.py:CallState.from_metadata`, `instructions` | Entrypoint provides JSON, produces context and prompt. Cuts per-string length, limits URLs/observations, accepts supported languages | Priya policy, profile, localized wording and grounded business facts. Missing fields default. External context remains untrusted text |
+| `explicit_opt_out` | Conversation event inspects finalized user utterance | Phrase matching plus explicit tool; dialect and ASR miss risk |
+| `agent/src/voice_settings.py`, `opening_cache` | Loads model/TTS/voice/speed environment overrides and checks recorded greeting identity | Synthetic `assets/opening.json` and WAV. Metadata mismatch disables cache and uses live TTS |
+| `agent/tools/build_opening.py`, `audition.py` | Operator developer commands build/listen to TTS assets | Can consume inference or direct provider spend. Do not run during an audit |
+| `livekit.toml`, `Dockerfile`, `pyproject.toml`, `uv.lock` | CLI builds and deploys pinned project/agent; Docker runs Python 3.13 and SDK startup | Dependency build stage, plugin model preload, nonroot runtime. Ignore operational JSON, environment files and audio other than generated cache |
+| `agent/tests/test_policy.py` | Local policy/unit coverage | Existing tests retained. Audit used only lightweight static checks |
+
+## Dialer and campaign
+
+| File and symbol | Caller, inputs and outputs | Services, failure and configuration |
+|---|---|---|
+| `dialer/pilot.py:phone_key`, `website`, `audit_source` | Local audit normalizes contact/website fields and emits summarized import quality | Reads external `leadflow-ai/data/local-business/latest.json` if supplied workspace exists. Public listing or usable phone format does not establish consent |
+| `connect`, `enqueue`, `reserve`, `complete_mock` | Legacy SQLite queue layer with day, phone and reserve | Dry-run path. Protected DNC/time, strict local reviewer references and budget. Real dispatch uses `pilot_timed` |
+| `set_stop`, `reconcile_callback` | Operator command sets persisted switch or imports trusted final agent outcome | Callback assignment and DNC written transactionally. Duplicate session key and DNC prevent stale callback resurrection |
+| `pilot.py:main` | Windows invokes `pilot.py timed run …`, which delegates to `pilot_timed.main`. Other subcommands do local administrative work | Configuration parsed from CLI; is not a cloud service |
+| `pilot_timed.py:load_batch`, `read_time`, `encode`, `digest` | CLI reads dated batch and each context; validates normal destinations, distinct leads and identity, aware timezone, ordered slots and window. SHA-256 of canonical expanded JSON | Local only. JSON or context edits invalidate approval. Reject traversal outside the context tree. Hash is a binding value, not a signature |
+| `connect`, `stage` | Sets local schema. Inserts draft rows atomically or replaces only full unarmed draft batches | One in-flight/cleanup-pending index. Replacement refuses attempted state and preserves historical rows. Archives and previous revision can remain local |
+| `runtime_version`, `owner_reported_trial_exception`, `validate_approval` | Enforces pinned release, same-date exact batch and reviewed route. Checks budgets, owner evidence and normal route rules | Trial exception binds date, exact scoped hash, trunk, CID, provider address, cardinality and attestation. Production hashes/attestations are intentionally omitted from Git. Standard route requires applicable normal proof and 140 caller ID |
+| `verify_activation`, `verify_dispatch` | Read-only route and release preflight from `arm` or worker | LiveKit SDK/CLI, no rooms or calls. An operational trunk lookup proves configuration, not permission |
+| `arm`, `allowed`, `budget_used`, `can_reserve`, `claim` | Confirm DNC/stop/armed hash and budget. Claim with BEGIN IMMEDIATE, record a reservation and reserve one active slot | Combined local INR/USD ledgers, daily limit and lock. Unknown or declined calls do not become automatic retries |
+| `cancelable`, `execute_slot` | Warm within window, recheck approval/stop, record dispatch before INVITE, wait answer/disconnect, persist outcomes and end time | LiveKit room/dispatch and SIP make usage billable. Structured provider and SIP code/message kept locally when available. Setup, timeout, interrupted and unknown outcomes distinct |
+| `finish`, `cleanup`, `recover` | Persist details and remove rooms. Recover interrupted claims conservatively | Idempotent deletion attempts; `cleanup_pending` blocks later calls. No recovery replay of an outbound dial |
+| `runner_lock`, `run`, `record_skip` | OS file lock, exact armed batch, sequential deadlines and cooldown. Iterates once and logs skipped cases | Bootstrap reads `.env.local`, keeps state independent of chat, may defer after a connected prior attempt. Rejects or records budget/stop/DNC/window failures |
+| `LiveKitTransport.verify_release`, `verify_route` | Release checks agent ID/name/version/region; trunk checks exact ID, address and caller number | Read-only authenticated list/status commands; a mismatch fails closed |
+| `LiveKitTransport.warm`, `dial`, `until_disconnect`, `remove` | Creates room, dispatches context, waits agent heartbeat, creates SIP participant, tracks SIP call ID and agent job ID | `CreateRoom`, `CreateAgentDispatch`, `ListParticipants`, `CreateSIPParticipant`, `DeleteRoom`. Ring timeout 25s. Engagement mode leaves provider duration limit in force and supervises stale heartbeat |
+| `make_test_call.py:make_call`, `main` | One-off test adapter, date-independent test room, context and caps | Configured LiveKit/Vobiz trunk. Prewarms agent, explicitly waits for answer, removes failed room. Standalone test can spend minutes |
+| `scheduled_call.py`, `listening_test.py` | Historical founder one-shot wrappers. Date/attempt marker or explicit confirmation gate | Local operation backed by attempt JSON and LiveKit logs. Backup requires a local authorised test number. Never point wrappers at synthetic fixtures or arbitrary public contacts |
+| `warm_probe.py` | Operator checks agent readiness by room and dispatch | Cloud room and potentially metered activity. Do not invoke during a read-only audit |
+| `test_*.py`, `draft-context/`, `requirements.txt` | Local tests, synthetic contexts and Python dependency constraints | Actual campaign context, approvals, wallet, SIP passwords, logs and SQLite need a private operational channel |
+
+## Related pipeline
+
+**VERIFIED:** Local discovery exists separately in LeadFlow AI, particularly `scripts/local-business.ts` and qualification in `packages/core/qualification.ts`. Lead discovery, enrichment, draft generation and human review feed the reviewed lead snapshot. Multiple CSVs were consolidated into the local workbook and ranked. Five individual contextual JSONs were manually sourced from selected business rows and referenced by the batch. Outcome reconciliation, founder assignment and updating the workbook/CRM remain manual. A connected CRM and automatic outreach from all imported leads were not verified.

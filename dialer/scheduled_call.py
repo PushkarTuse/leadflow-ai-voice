@@ -2,8 +2,8 @@
 
 import argparse
 import asyncio
-import os
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -32,18 +32,19 @@ def main():
     setup = ROOT / "SETUP_STATUS.md"
     if not setup.exists() or not setup.read_text(encoding="utf-8").startswith("Setup status: READY"):
         raise SystemExit("Setup is incomplete; no call placed.")
-    if not NUMBER:
-        raise SystemExit("An independently authorized LEADFLOW_AUTHORIZED_TEST_PHONE is required")
     load_dotenv(ROOT / ".env.local")
+    number = NUMBER or os.getenv("LEADFLOW_AUTHORIZED_TEST_PHONE")
+    if not number:
+        raise SystemExit("An independently authorized LEADFLOW_AUTHORIZED_TEST_PHONE is required")
     # Exclusive creation prevents retries or concurrent schedulers from dialing twice.
     try:
         with STATE.open("x", encoding="utf-8") as stream:
             json.dump({"status": "attempt_started", "at": now.isoformat()}, stream)
     except FileExistsError:
         raise SystemExit("This scheduled call was already attempted; no repeat call.")
-    result = {"at": now.isoformat(), "number": NUMBER}
+    result = {"at": now.isoformat(), "number": number}
     try:
-        asyncio.run(make_call(NUMBER))
+        asyncio.run(make_call(number))
         result["status"] = "answered_and_agent_dispatched"
     except Exception as error:
         result.update(status="failed", error_type=type(error).__name__, error=str(error))

@@ -4,6 +4,13 @@
 *.local.json
 *activation.json
 *owner-attestation.json
+*attempt.json
+call-*.json
+pilot-*.draft.json
+!dialer/pilot-2026-11-29.draft.json
+!dialer/pilot-2026-11-29-revised.draft.json
+dialer/draft-context/*
+!dialer/draft-context/sample-*.json
 *.sqlite*
 *.db
 *.db-*

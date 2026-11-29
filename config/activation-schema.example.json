@@ -1,0 +1,33 @@
+{
+  "batch_hash": "REPLACE_WITH_REVIEWED_EXPANDED_BATCH_SHA256",
+  "agent_version": "REPLACE_WITH_VERIFIED_RELEASE",
+  "trunk_id": "REPLACE_WITH_APPROVED_TRUNK",
+  "carrier_address": "sip.example.invalid",
+  "caller_id": "REPLACE_WITH_APPROVED_ORIGINATING_NUMBER",
+  "route_ref": "",
+  "kyc_dlt_ref": "",
+  "purpose_and_window_ref": "",
+  "handset_qa_ref": "",
+  "balance_check_ref": "",
+  "cost_upper_bound_ref": "",
+  "owner_batch_approval_ref": "",
+  "balances_checked_at": "2027-01-04T18:45:00+05:30",
+  "approval_expires_at": "2027-01-04T19:30:00+05:30",
+  "cost": {
+    "max_per_attempt": {"inr_paise": 0, "usd_micros": 0},
+    "batch_cap": {"inr_paise": 0, "usd_micros": 0},
+    "spendable_balance": {"inr_paise": 0, "usd_micros": 0}
+  },
+  "recipient_evidence": {
+    "sample-0": {
+      "phone": "+911000000000",
+      "scope": "automated promotional voice",
+      "agreed_at": "",
+      "method": "",
+      "evidence_ref": "",
+      "recipient_identity_ref": "",
+      "dnd_check_ref": "",
+      "pitch_approval_ref": ""
+    }
+  }
+}
