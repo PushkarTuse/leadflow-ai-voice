@@ -1,0 +1,17 @@
+{
+  "lead_id": "sample-4",
+  "business_name": "Example Business 4",
+  "industry": "Synthetic demo",
+  "relevant_service": "Review the sample inquiry form",
+  "approved_sales_angle": "Ask about routing sample enquiries",
+  "supporting_urls": [
+    "https://example.com/"
+  ],
+  "observations": [
+    {
+      "fact": "Synthetic fixture only.",
+      "source_url": "https://example.com/",
+      "verified": true
+    }
+  ]
+}
