@@ -9,7 +9,7 @@
   ],
   "observations": [
     {
-      "fact": "Synthetic fixture only.",
+      "fact": "Synthetic observation for example 3.",
       "source_url": "https://example.com/",
       "verified": true
     }

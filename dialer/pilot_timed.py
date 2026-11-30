@@ -534,7 +534,7 @@ class LiveKitTransport:
     async def warm(self, room, context):
         api = self.api
         needs_heartbeat = context.get("pilot_duration_policy") == ENGAGEMENT_POLICY
-        await self.client.room.create_room(api.CreateRoomRequest(
+        created = await self.client.room.create_room(api.CreateRoomRequest(
             name=room, empty_timeout=50, departure_timeout=5,
         ))
         await self.client.agent_dispatch.create_dispatch(api.CreateAgentDispatchRequest(
@@ -547,12 +547,15 @@ class LiveKitTransport:
                 and (not needs_heartbeat or p.attributes.get("leadflow.heartbeat"))
                 for p in participants.participants
             ):
-                return
+                return created.sid
             await asyncio.sleep(0.2)
 
     async def dial(self, room, slot, approval):
         api = self.api
-        limit = {} if slot.get("engagement") else {"max_call_duration": timedelta(seconds=LEGACY_CALL_SECONDS)}
+        seconds = approval.get("max_call_seconds")
+        if seconds is None and not slot.get("engagement"):
+            seconds = LEGACY_CALL_SECONDS
+        limit = {"max_call_duration": timedelta(seconds=seconds)} if seconds is not None else {}
         response = await self.client.sip.create_sip_participant(api.CreateSIPParticipantRequest(
             sip_trunk_id=approval["trunk_id"], sip_number=approval["caller_id"],
             sip_call_to=slot["phone"], room_name=room, participant_identity="authorized_test_phone",
